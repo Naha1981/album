@@ -1,0 +1,9 @@
+build/
+libs/
+libs2/
+test-classes/
+proof/
+album.jks
+*.apk
+
+assets/fonts/*.ttf
