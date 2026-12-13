@@ -7,3 +7,7 @@ album.jks
 *.apk
 
 assets/fonts/*.ttf
+
+target/
+libs/
+*.class

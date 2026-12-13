@@ -23,12 +23,14 @@ $BT/d8 --lib $AJ --min-api 24 --output build/dex $(find build/classes -name '*.c
 cp build/base.apk build/app.apk
 (cd build && zip -q -j app.apk dex/classes.dex)
 $BT/zipalign -f 4 build/app.apk build/aligned.apk
-if [ ! -f album.jks ]; then
-  $JDK/bin/keytool -genkeypair -keystore album.jks -alias album -keyalg RSA -keysize 2048 \
-    -validity 10000 -storepass album2026 -keypass album2026 \
+KS="${ALBUM_KS:-$PWD/album.jks}"
+PASS="${ALBUM_KS_PASS:?set ALBUM_KS_PASS to the keystore passphrase}"
+if [ ! -f "$KS" ]; then
+  $JDK/bin/keytool -genkeypair -keystore "$KS" -alias album -keyalg RSA -keysize 2048 \
+    -validity 10000 -storepass "$PASS" -keypass "$PASS" \
     -dname "CN=Album, O=Album, C=ZA" > /dev/null 2>&1
 fi
-$BT/apksigner sign --ks album.jks --ks-pass pass:album2026 --key-pass pass:album2026 \
+$BT/apksigner sign --ks "$KS" --ks-pass pass:"$PASS" --key-pass pass:"$PASS" \
     --out build/album-v1.apk build/aligned.apk
 $BT/apksigner verify --print-certs build/album-v1.apk | head -4
 ls -l build/album-v1.apk

@@ -15,9 +15,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -26,15 +26,19 @@ import java.util.List;
 
 public class MainActivity extends Activity {
     private static final int ASK = 7;
+
     private StageView stage;
     private EditText field;
+    private TextView prompt, caption;
+    private LinearLayout bar;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private List<AlbumBuilder.Photo> all;
+    private boolean running = false;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setStatusBarColor(0xFF0B0B0E);
-        getWindow().setNavigationBarColor(0xFF0B0B0E);
+        getWindow().setNavigationBarColor(0xFF07070A);
         getWindow().getDecorView().setSystemUiVisibility(0);
 
         // a column, not a stack: the album takes the room that is left, the ask bar is always
@@ -45,12 +49,12 @@ public class MainActivity extends Activity {
         stage = new StageView(this);
         root.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        LinearLayout bar = new LinearLayout(this);
+        bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.VERTICAL);
-        bar.setPadding(dp(22), dp(6), dp(22), dp(52));
+        bar.setPadding(dp(22), dp(6), dp(22), dp(30));
 
         // the ask: a line, then a field that looks like a field
-        TextView prompt = new TextView(this);
+        prompt = new TextView(this);
         prompt.setText("What are we making?");
         prompt.setTypeface(font("fonts/InstrumentSerif-Regular.ttf", Typeface.SERIF));
         prompt.setTextSize(21);
@@ -64,7 +68,7 @@ public class MainActivity extends Activity {
         field.setTextColor(0xFFF7F5F1);
         field.setTextSize(20);
         field.setTypeface(font("fonts/InstrumentSerif-Regular.ttf", Typeface.SERIF));
-        field.setBackground(fieldBox());
+        field.setBackground(fieldBox(false));
         field.setPadding(dp(18), dp(15), dp(18), dp(15));
         field.setSingleLine(true);
         field.setInputType(android.text.InputType.TYPE_CLASS_TEXT
@@ -72,12 +76,16 @@ public class MainActivity extends Activity {
         field.setImeOptions(EditorInfo.IME_ACTION_DONE);
         field.setOnEditorActionListener((v, action, e) -> {
             String words = field.getText().toString().trim();
-            if (words.length() > 0) go(words);
+            if (words.length() > 0) { field.clearFocus(); go(words); }
             return true;
         });
-        field.setOnFocusChangeListener((v, has) -> { if (has) showKeyboard(field); });
+        field.setOnFocusChangeListener((v, has) -> {
+            field.setBackground(fieldBox(has));
+            if (has) showKeyboard(field);
+            setTyping(has);
+        });
         field.setOnClickListener(v -> showKeyboard(field));
-        bar.addView(field, new LinearLayout.LayoutParams(-1, dp(58)));
+        bar.addView(field, new LinearLayout.LayoutParams(-1, dp(56)));
 
         TextView surprise = new TextView(this);
         surprise.setText("SURPRISE ME");
@@ -91,9 +99,8 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         // weights, not fixed widths: the row can never be wider than the screen
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, -2, 1.45f);
-        row.addView(surprise, sp);
-        surprise.setOnClickListener(v -> go(null));
+        row.addView(surprise, new LinearLayout.LayoutParams(0, -2, 1.45f));
+        surprise.setOnClickListener(v -> { field.clearFocus(); go(null); });
 
         TextView share = new TextView(this);
         share.setText("SHARE");
@@ -112,20 +119,31 @@ public class MainActivity extends Activity {
         rlp.topMargin = dp(12);
         bar.addView(row, rlp);
 
-        TextView cap = new TextView(this);
-        cap.setText("ONE TAP  \u00b7  IT CHOOSES FOR YOU");
-        cap.setTypeface(font("fonts/JetBrainsMono.ttf", Typeface.MONOSPACE));
-        cap.setTextSize(9);
-        cap.setLetterSpacing(0.1f);
-        cap.setTextColor(0xFF9A948C);
-        cap.setPadding(dp(4), dp(10), 0, 0);
-        bar.addView(cap, new LinearLayout.LayoutParams(-1, -2));
+        caption = new TextView(this);
+        caption.setText("ONE TAP  \u00b7  IT CHOOSES FOR YOU");
+        caption.setTypeface(font("fonts/JetBrainsMono.ttf", Typeface.MONOSPACE));
+        caption.setTextSize(9);
+        caption.setLetterSpacing(0.1f);
+        caption.setTextColor(0xFF9A948C);
+        caption.setPadding(dp(4), dp(10), 0, 0);
+        bar.addView(caption, new LinearLayout.LayoutParams(-1, -2));
 
         root.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
+        // the field does not steal focus on open: no keyboard until the person taps it
+        root.setFocusableInTouchMode(true);
+        root.requestFocus();
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        // the screen lays itself out around the ask bar, whatever height it takes on this phone
 
+        // the system bars are not a guess: the ask bar pads itself to the real bottom inset,
+        // so the field sits above the gesture bar and above the keyboard on every phone
+        root.setOnApplyWindowInsetsListener((v, ins) -> {
+            int bottom = ins.getSystemWindowInsetBottom();
+            bar.setPadding(dp(22), dp(6), dp(22), Math.min(dp(34), Math.max(dp(16), bottom + dp(8))));
+            stage.setBottomInset(0);
+            return ins;
+        });
+        root.requestApplyInsets();
 
         String perm = Build.VERSION.SDK_INT >= 33
                 ? Manifest.permission.READ_MEDIA_IMAGES
@@ -143,14 +161,23 @@ public class MainActivity extends Activity {
         go(null);
     }
 
+    /** Typing is its own state: the promise line steps aside so nothing sits under the keyboard. */
+    private void setTyping(boolean typing) {
+        caption.setVisibility(typing ? View.GONE : View.VISIBLE);
+        prompt.setVisibility(typing ? View.GONE : View.VISIBLE);
+    }
+
     private void go(final String words) {
+        if (running) return;
+        running = true;
         stage.setReading(all == null ? 0 : all.size());
         new Thread(() -> {
             if (all == null) all = Gallery.read(MainActivity.this);
             final AlbumBuilder.Album a = AlbumBuilder.build(all, words, System.nanoTime());
             ui.post(() -> {
-                stage.setAlbum(a);
+                stage.setChoosing(a);
                 loadThumbs(a);
+                ui.postDelayed(() -> { running = false; stage.setAlbum(a); }, 780);
             });
         }).start();
     }
@@ -175,7 +202,7 @@ public class MainActivity extends Activity {
             Bitmap shot = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
             v.draw(new android.graphics.Canvas(shot));
             Bitmap cropped = Bitmap.createBitmap(shot, 0, 0, shot.getWidth(),
-                    Math.round(shot.getHeight() * 0.795f));
+                    Math.round(shot.getHeight() * 0.905f));
             Bitmap b = withFooter(cropped);
             java.io.File f = new java.io.File(getCacheDir(), "album.png");
             java.io.FileOutputStream out = new java.io.FileOutputStream(f);
@@ -232,13 +259,13 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Height of the system navigation bar, so the ask bar never sits under it. */
-    private int navBarHeight() {
-        int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
-        return id > 0 ? getResources().getDimensionPixelSize(id) : dp(24);
+    /** Tests only: pretend the system bars take this many pixels at the bottom. */
+    void setTestBottomInset(int px) {
+        bar.setPadding(dp(22), dp(6), dp(22), Math.min(dp(34), Math.max(dp(16), px + dp(8))));
     }
 
     EditText fieldView() { return field; }
+    StageView stageView() { return stage; }
 
     private void showKeyboard(View v) {
         v.requestFocus();
@@ -247,12 +274,12 @@ public class MainActivity extends Activity {
         if (im != null) im.showSoftInput(v, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
     }
 
-    /** A field that reads as a field: a real border, not a faint pill. */
-    private GradientDrawable fieldBox() {
+    /** A field that reads as a field: a real border, not a faint pill. It lights when you type. */
+    private GradientDrawable fieldBox(boolean focused) {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(0x1FFFFFFF);
-        d.setCornerRadius(dp(16));
-        d.setStroke(Math.max(2, dp(1)), 0x66FFFFFF);
+        d.setColor(focused ? 0x26FFFFFF : 0x1AFFFFFF);
+        d.setCornerRadius(dp(14));
+        d.setStroke(Math.max(2, dp(1)), focused ? 0xFFFFB048 : 0x59FFFFFF);
         return d;
     }
 

@@ -82,17 +82,30 @@ test/za/album/app/           JVM tests that run the real Activity and capture wh
 - Colour belongs to the occasion and is carried by the template strip under each print.
 - One permission, one screen of work, no chrome: the album is the whole screen, and the ask field and the two buttons sit under it.
 
-## Not in this release yet
+## What v1.1 added
 
-These are in this source but not in the Album v1 build on the release page:
+The release named **Album v1.1** (versionCode 2, versionName 1.1) is the build to install.
 
-- The app icon. v1.0 shows the Android default icon; the adaptive icon, its monochrome layer and the legacy icons are in `res/`.
-- The arrival: in this source the prints come in one by one with overshoot and the count runs up as they land. v1.0 draws the album at once.
-- The A mark beside the wordmark on screen. v1.0 shows the wordmark only.
-- The prompt line above the ask field, and the bordered field with the hint "type what you want". v1.0 has a quieter field with the hint "in your words".
-- The download link in the share caption and in a footer strip on the shared image. v1.0 shares the image with no link.
-- Layout that fits the ask block to the screen on short phones, and buttons that size to the screen width instead of fixed widths.
-- Android 8 as the minimum. v1.0 runs on Android 7 and up.
+- The app icon: the amber serif A on the dark tile, as an adaptive icon with a monochrome layer.
+- Four designed states: reading the gallery, typing, choosing the nine, and the album arriving print by print.
+- The A mark beside the wordmark on screen.
+- The ask bar pads itself to the real system inset and hides its promise lines while typing, so the field and both buttons stay above the keyboard on short phones.
+- The download link on the shared card and in the share caption.
+- Android 8 as the minimum.
+
+v1.1 is signed with a new key: the v1.0 signing key was never committed and no longer exists, so Android treats v1.1 as a different app. Uninstall Album v1.0 before installing v1.1. The app stores nothing on the phone.
+
+## Signing
+
+The release keystore is not in this repository. It lives in the private repository `Naha1981/album-keystore`, and its passphrase is in the user's vault. To build a release:
+
+```bash
+export ALBUM_KS=/path/to/album-release.jks
+export ALBUM_KS_PASS=...        # from the vault, never from this repository
+./build.sh
+```
+
+`build.sh` refuses to run without `ALBUM_KS_PASS`, and it never contains a passphrase.
 
 ## Licence
 
